@@ -10,7 +10,7 @@
   let lastLog = null, wasSettling = false;
   let draftVol = {}, labTz = 'EST', labMsg = {}, labOpen = {}, dialSrc = null, dialCustom = {}, dialTol = 1;
 
-  const TABS = [['qc', 'QC log'], ['dial', 'Dial lab'], ['lin', 'Linearity'], ['geo', 'Geometry'], ['dose', 'Dose prep'], ['room', 'Room & survey'], ['faults', 'Faults'], ['guide', 'Guide']];
+  const TABS = [['qc', 'QC log'], ['dial', 'Dial lab'], ['lin', 'Linearity'], ['geo', 'Geometry'], ['dose', 'Dose prep'], ['room', 'Room & survey'], ['wc', 'Well counter'], ['faults', 'Faults'], ['guide', 'Guide']];
   const SKIPS = [['+15 min', 15 * 60e3], ['+1 h', 36e5], ['+6 h', 216e5], ['+1 day', 864e5], ['+1 week', 6048e5], ['+30 days', 2592e6]];
 
   const clockText = t => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(t);
@@ -475,8 +475,9 @@
   function renderPanel() {
     renderTabs();
     const tab = L().tab;
-    $('panel').innerHTML = tab === 'qc' ? renderQC() : tab === 'dial' ? renderDial() : tab === 'lin' ? renderLin() : tab === 'geo' ? renderGeo() : tab === 'dose' ? renderDose() : tab === 'room' ? window.RoomUI.html() : tab === 'faults' ? renderFaults() : renderGuide();
+    $('panel').innerHTML = tab === 'qc' ? renderQC() : tab === 'dial' ? renderDial() : tab === 'lin' ? renderLin() : tab === 'geo' ? renderGeo() : tab === 'dose' ? renderDose() : tab === 'room' ? window.RoomUI.html() : tab === 'wc' ? window.WcUI.html() : tab === 'faults' ? renderFaults() : renderGuide();
     if (tab === 'room') window.RoomUI.mount($('panel'));
+    if (tab === 'wc') window.WcUI.mount($('panel'));
     const b = $('blind'); if (b) b.onchange = () => { L().blind = b.checked; refresh(); };
   }
 

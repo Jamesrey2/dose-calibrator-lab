@@ -109,11 +109,11 @@
     const k = R().pkg, res = k.result;
     const rows = res ? '<ul class="chk">' + res.rows.map(x => '<li class="' + (x.ok ? 'ok' : 'no') + '">' + (x.ok ? '\u2713 ' : '\u2717 ') + esc(x.text) + '</li>').join('') + '</ul><b>' + (res.pass ? 'Survey complete and correct.' : 'Some items need another look.') + '</b>' : '';
     return '<div class="rbox"><h4>Receiving survey</h4><div class="pkglabel"><b>RADIOACTIVE ' + k.declared.cat.toUpperCase() + '</b> \u00b7 Lu-177 \u00b7 7.4 GBq \u00b7 TI ' + k.declared.ti + '</div>' +
-      '<small class="muted">Walk the Cutie Pie to the package at receiving. Read the highest rate on the surface and at 1 m from the surface, then fill in the paperwork.</small>' +
+      '<small class="muted">Walk the Cutie Pie to the package at receiving. Read the highest rate on the surface and at 1 m from the surface, then fill in the paperwork. Finish with a wipe of the package exterior, counted in the Well counter tab.</small>' +
       '<div class="rowf"><label class="field">Surface (mR/h)<input id="rv-s" type="number" step="any" min="0"></label><label class="field">At 1 m (mR/h)<input id="rv-m" type="number" step="any" min="0"></label>' +
       '<label class="field">Transport index<input id="rv-ti" type="number" step="0.1" min="0"></label><label class="field">Label<select id="rv-cat"><option>White-I</option><option>Yellow-II</option><option>Yellow-III</option></select></label></div>' +
       '<label class="chkl"><input id="rv-flag" type="checkbox"> Reads higher than its label, notify the RSO</label>' +
-      '<div class="rowf"><button class="btn primary" data-room="recv">Check my survey</button><button class="btn" data-room="pkg" data-v="0">New package</button><button class="btn" data-room="pkg" data-v="1">New package, shielding damaged</button></div>' + rows + '</div>';
+      '<div class="rowf"><button class="btn primary" data-room="recv">Check my survey</button><button class="btn" data-room="pkg" data-v="0">New package</button><button class="btn" data-room="pkg" data-v="1">New package, shielding damaged</button><button class="btn" data-room="pkg" data-v="2">New package, leaking</button></div>' + rows + '</div>';
   }
   function logCard() {
     const lg = R().log;
@@ -187,7 +187,7 @@
       case 'clearlog': r.log.length = 0; break;
       case 'snap': S.snap(selMeter, r.sel, +d.v); break;
       case 'bare': S.toggleBare(d.id); break;
-      case 'pkg': S.setPackage(d.v === '1'); break;
+      case 'pkg': S.setPackage(d.v === '1' ? true : d.v === '2' ? 'leak' : false); break;
       case 'fault': S.injectFault(d.v); break;
       case 'clearfaults': S.clearFaults(); break;
       case 'recv': {

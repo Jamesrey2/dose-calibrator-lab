@@ -38,8 +38,9 @@
 
   const DEFAULT_POS = { cs: [2.45, 3.2], co57: [2.7, 3.2], ba: [2.95, 3.2], co60: [3.2, 3.2], ra: [3.45, 3.2], lu_ref: [3.9, 3.0],
     tc_v1: [5.9, 1.5], f18_v: [5.2, 2.2], lu_v: [5.2, 1.0] };
-  function newPackage(damaged) {
-    return { id: 'pkg', label: 'Incoming Lu-177 shipment', nuc: 'Lu-177', A0: 200000, t0: A.LAB.t, x: 1.0, y: 1.9, pb: damaged ? 1.1 : 3.0, r0: 14, damaged: !!damaged,
+  function newPackage(kind) {
+    const damaged = kind === true;
+    return { id: 'pkg', label: 'Incoming Lu-177 shipment', nuc: 'Lu-177', A0: 200000, t0: A.LAB.t, x: 1.0, y: 1.9, pb: damaged ? 1.1 : 3.0, r0: 14, damaged, leak: kind === 'leak',
       declared: { cat: 'Yellow-II', ti: 0.3 }, result: null };
   }
   function ensure() {
@@ -216,7 +217,7 @@
     k.result = { rows: out, pass: out.every(r => r.ok), truth: t };
     return k.result;
   }
-  function setPackage(damaged) { ensure().pkg = newPackage(damaged); }
+  function setPackage(kind) { ensure().pkg = newPackage(kind); }
 
   root.DoseApp.Survey = {
     ROOM, ZONES, MULT, GAMMA, HVL, ensure, emitters, field, cpFS, cpTrue, cpTarget, cpReading, cpSet, gmCps, gmSet, gmReset, tick,
