@@ -36,7 +36,7 @@
     return k - 1;
   }
 
-  const DEFAULT_POS = { cs: [2.45, 3.2], co57: [2.7, 3.2], ba: [2.95, 3.2], co60: [3.2, 3.2], ra: [3.45, 3.2], lu_ref: [3.9, 3.0],
+  const DEFAULT_POS = { cs: [2.3, 3.15], co57: [2.65, 3.15], ba: [3.0, 3.15], co60: [3.35, 3.15], ra: [3.7, 3.15], lu_ref: [4.1, 2.75],
     tc_v1: [5.9, 1.5], f18_v: [5.2, 2.2], lu_v: [5.2, 1.0] };
   function newPackage(kind) {
     const damaged = kind === true;

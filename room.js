@@ -123,7 +123,7 @@
       '<details class="why"><summary>Meter faults to practice with</summary><div class="rowf">' + f + '<button class="btn" data-room="clearfaults">Clear meter faults</button></div></details></div>';
   }
   function html() {
-    return '<div class="room"><div class="rplan"><svg id="planSvg" viewBox="0 0 680 420" role="group" aria-label="Floor plan of the lab. Drag the meters and sources." style="touch-action:none"><g id="planG">' + planInner() + '</g></svg>' +
+    return '<div class="room"><div class="rplan"><svg id="planSvg" viewBox="0 0 680 420" role="group" aria-label="Floor plan of the lab. Drag the meters and sources."><g id="planG">' + planInner() + '</g></svg>' +
       '<div class="legend"><span><i style="background:#e8892c"></i>Cutie Pie</span><span><i style="background:#2fb37a"></i>GM pancake</span><span><i class="ring"></i>in lead pig</span><span><i class="ringr"></i>bare</span><span class="muted">100 px = 1 m</span></div></div>' +
       '<div class="rmeters">' + cpCard() + gmCard() + '</div><div class="rbottom">' + placement() + recvCard() + logCard() + '</div></div>';
   }
@@ -154,6 +154,7 @@
   function mount(el) {
     host = el; last = Date.now();
     const svg = document.getElementById('planSvg'); if (!svg) return;
+    svg.addEventListener('touchstart', ev => { if (ev.target.closest('[data-drag]')) ev.preventDefault(); }, { passive: false });
     svg.addEventListener('pointerdown', ev => {
       const t = ev.target.closest('[data-drag]'); if (!t) return;
       const k = t.dataset.drag; drag = k; svg.setPointerCapture(ev.pointerId); ev.preventDefault();
