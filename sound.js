@@ -34,6 +34,7 @@
     settle() { tone(1320, 0, 0.09, 'sine', 0.12); },
     pass() { tone(660, 0, 0.12, 'triangle', 0.16); tone(990, 0.1, 0.2, 'triangle', 0.16); },
     fail() { tone(220, 0, 0.18, 'sawtooth', 0.14, 180); tone(165, 0.16, 0.3, 'sawtooth', 0.14, 120); },
+    click(n) { if (!ensure() || muted) return; for (let i = 0; i < Math.min(n, 4); i++) noise(i * 0.025, 0.006, 0.14, 2200); },
     chirp() { tone(1000, 0, 0.1, 'sine', 0.1, 1500); },
     /* chamber hum while a source sits in the well, with sparse detector ticks that get busier as the reading rises */
     hum(on, level) {
