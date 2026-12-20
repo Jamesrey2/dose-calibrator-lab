@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dose calibrator lab</title>
+<meta name="claude:search" content="A browser training simulator for nuclear medicine technologists, set on an isometric hot-lab bench. Operate a virtual Capintec-style CRC-25R keypad console or CRC-55tR touchscreen: daily constancy, accuracy, linearity and geometry QC with decaying reference sources, patient dose preparation, and editing calibration (dial setting) numbers. Drag sources into the ion chamber and watch the cutaway and console react. Includes instructor fault injection and a QC logbook. Also called a dose calibrator simulator or activimeter trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Hot-lab mood: dark steel room, lead-glass teal, hazard yellow. One theme, always dark. */
+  --bg:#0a0f13; --panel:#131b22; --panel2:#1a252e; --ink:#e8eef3; --muted:#93a4b2; --line:#2a3945;
+  --accent:#4cc9e0; --accent-ink:#04222a; --hazard:#ffc531;
+  --pass:#5fd493; --warn:#f0b35a; --fail:#ff8e84;
+  --pass-bg:#16362a; --warn-bg:#3a2b12; --fail-bg:#3d1f1d;
+  --font-ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font-ui)}
+h1,h2,h3{margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--hazard);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><span class="hz"></span>Dose calibrator lab<small>Hot lab 2, training simulator, not for clinical use</small></h1>
+  <div class="seg" role="group" aria-label="Console model">
+    <button id="m25" aria-pressed="true">CRC-25R</button>
+    <button id="m55" aria-pressed="false">CRC-55tR</button>
+  </div>
+  <span class="spacer"></span>
+  <button class="btn" id="soundBtn" aria-pressed="true" title="Chamber hum, keypad clicks and QC tones">Sound on</button>
+  <button class="btn danger" id="resetLab">Reset lab</button>
+</header>
+
+<main class="lab">
+  <section class="scene" aria-label="Hot lab bench">
+    <div class="stations">
+
+      <div class="col col-rack">
+        <div class="wallslot">
+          <div class="sign">
+            <svg viewBox="-44 -44 88 88" width="52" height="52" aria-hidden="true"><circle r="42" fill="#ffc531" stroke="#14181c" stroke-width="3"/><g fill="#14181c"><path d="M-5 -8.66 L-16 -27.7 A32 32 0 0 1 16 -27.7 L5 -8.66 A10 10 0 0 0 -5 -8.66 Z"/><path d="M-5 -8.66 L-16 -27.7 A32 32 0 0 1 16 -27.7 L5 -8.66 A10 10 0 0 0 -5 -8.66 Z" transform="rotate(120)"/><path d="M-5 -8.66 L-16 -27.7 A32 32 0 0 1 16 -27.7 L5 -8.66 A10 10 0 0 0 -5 -8.66 Z" transform="rotate(240)"/><circle r="5"/></g></svg>
+            <div><b>Hot lab 2</b><small>Dose calibrator station</small></div>
+          </div>
+          <div class="board" id="board" aria-label="Compliance board"></div>
+        </div>
+        <div id="rack"></div>
+      </div>
+
+      <div class="col col-chamber" id="wellDrop">
+        <div class="wallslot">
+          <div class="monitor" aria-label="Cutaway monitor">
+            <div class="mon-h"><i class="led"></i>Cutaway<span>ion chamber well</span></div>
+            <div class="mon-screen"><div id="wellHost"></div><div id="planHost" class="plan"></div></div>
+          </div>
+        </div>
+        <div id="chamber"></div>
+      </div>
+
+      <div class="col col-console">
+        <div class="wallslot">
+          <div class="wallclock">
+            <div class="wc-h">Decay clock<small>every source decays as time moves</small></div>
+            <div class="clock" id="clock" aria-live="off"></div>
+            <div class="skips" id="skips" aria-label="Advance the lab clock"></div>
+          </div>
+        </div>
+        <div id="console"></div>
+      </div>
+
+    </div>
+    <div class="benchtop" aria-hidden="true"><div class="grid"></div></div>
+    <div class="apron" aria-hidden="true"></div>
+  </section>
+
+  <section class="card desk" aria-label="Workbench">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="panel"></div>
+  </section>
+</main>
+<footer style="padding:4px 16px 22px;color:var(--muted);font-size:12px;max-width:1100px">
+  Modeled on the front-panel workflow of the Capintec CRC-25R and CRC-55tR. Not affiliated with or endorsed by Capintec or Mirion. Calibration numbers come from the CRC-25R manual (Rev. L) and Mirion's 2018 update; response, drift, saturation and geometry effects are simulated. Follow your own license, manufacturer manual and RSO for real QC limits.
+</footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
