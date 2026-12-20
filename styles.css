@@ -299,3 +299,7 @@ svg text{font-family:var(--font-ui)}
 .ghost.touch{transform:scale(1.12);box-shadow:0 14px 28px rgba(0,0,0,.6)}
 body.dragging{user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 body.dragging .wallslot .monitor,body.dragging #wellDrop{outline-offset:2px}
+
+.r3d{position:relative;width:100%;aspect-ratio:16/9;min-height:300px;max-height:72vh;border:1px solid #2a3640;border-radius:8px;overflow:hidden;background:#0c1217}
+.r3dc{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+@media (max-width:760px){.r3d{aspect-ratio:4/5;max-height:70vh}}

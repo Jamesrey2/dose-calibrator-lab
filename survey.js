@@ -40,7 +40,7 @@
     tc_v1: [5.9, 1.5], f18_v: [5.2, 2.2], lu_v: [5.2, 1.0] };
   function newPackage(kind) {
     const damaged = kind === true;
-    return { id: 'pkg', label: 'Incoming Lu-177 shipment', nuc: 'Lu-177', A0: 200000, t0: A.LAB.t, x: 1.0, y: 1.9, pb: damaged ? 1.1 : 3.0, r0: 14, damaged, leak: kind === 'leak',
+    return { id: 'pkg', label: 'Incoming Lu-177 shipment', nuc: 'Lu-177', A0: 200000, t0: A.LAB.t, x: 1.0, y: 1.5, pb: damaged ? 1.1 : 3.0, r0: 14, damaged, leak: kind === 'leak',
       declared: { cat: 'Yellow-II', ti: 0.3 }, result: null };
   }
   function ensure() {

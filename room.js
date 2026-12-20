@@ -5,7 +5,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const SND = () => window.LabSound || { click() {} };
   const K = 100, OX = 20, OY = 26;
-  let selMeter = 'cp', view = 'all', host = null, drag = null, msg = '', last = Date.now();
+  let selMeter = 'cp', view = 'all', mode3 = false, host = null, drag = null, msg = '', last = Date.now();
   const R = () => S.ensure();
   const fmt = v => !isFinite(v) ? '--' : v < 0.1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0);
   const px = x => OX + x * K, py = y => OY + y * K;
@@ -128,7 +128,7 @@
   }
   function html() {
     const vb = [['all', 'Whole room']].concat(S.ZONES.map(z => [z[0], z[1]]));
-    return '<div class="room"><div class="rplan"><div class="seg viewseg" role="group" aria-label="Zoom the plan to a station">' + vb.map(v => '<button class="btn" data-room="view" data-v="' + v[0] + '" aria-pressed="' + (view === v[0]) + '">' + v[1] + '</button>').join('') + '</div><svg id="planSvg" viewBox="' + viewBox() + '" role="group" aria-label="Floor plan of the lab. Drag the meters and sources." style="touch-action:none"><g id="planG">' + planInner() + '</g></svg>' +
+    return '<div class="room"><div class="rplan"><div class="seg viewseg" role="group" aria-label="Zoom the plan to a station">' + vb.map(v => '<button class="btn" data-room="view" data-v="' + v[0] + '" aria-pressed="' + (view === v[0]) + '">' + v[1] + '</button>').join('') + '<button class="btn" data-room="mode3" aria-pressed="' + mode3 + '"' + (window.Room3D && window.Room3D.ok() ? '' : ' disabled title="3D needs WebGL"') + '>3D view</button></div>' + (mode3 ? '<div id="room3d" class="r3d" role="group" aria-label="3D view of the lab. Drag meters and sources, drag empty space to look around, pinch or scroll to zoom."></div>' : '<svg id="planSvg" viewBox="' + viewBox() + '" role="group" aria-label="Floor plan of the lab. Drag the meters and sources." style="touch-action:none"><g id="planG">' + planInner() + '</g></svg>') +
       '<div class="legend"><span><i style="background:#e8892c"></i>Cutie Pie</span><span><i style="background:#2fb37a"></i>GM pancake</span><span><i class="ring"></i>in lead pig</span><span><i class="ringr"></i>bare</span><span class="muted">100 px = 1 m</span></div></div>' +
       '<div class="rmeters">' + cpCard() + gmCard() + '</div><div class="rbottom">' + placement() + recvCard() + logCard() + '</div></div>';
   }
@@ -158,6 +158,16 @@
   }
   function mount(el) {
     host = el; last = Date.now();
+    const r3 = document.getElementById('room3d');
+    if (r3 && window.Room3D) {
+      window.Room3D.mount(r3, {
+        select(k) { if (k === 'cp' || k === 'gm') selMeter = k; else R().sel = k.slice(4); fillPlacement(); },
+        move(k, x, y) { if (k === 'cp' || k === 'gm') S.moveMeter(k, x, y); else S.moveSource(k.slice(4), x, y); },
+        meter() { return selMeter; },
+        end() { refreshAll(); }
+      }, view);
+      return;
+    }
     const svg = document.getElementById('planSvg'); if (!svg) return;
     svg.addEventListener('touchstart', ev => { if (ev.target.closest('[data-drag]')) ev.preventDefault(); }, { passive: false });
     svg.addEventListener('pointerdown', ev => {
@@ -182,7 +192,8 @@
     const d = b.dataset, r = R(); msg = '';
     switch (d.room) {
       case 'cprange': if (d.v === 'off' || d.v === 'bat') S.cpSet({ mode: d.v }); else S.cpSet({ mode: 'meas', range: +d.v.slice(1) }); break;
-      case 'view': view = d.v; break;
+      case 'view': view = d.v; if (mode3 && window.Room3D) window.Room3D.look(d.v); break;
+      case 'mode3': mode3 = !mode3; break;
       case 'cpwin': S.cpSet({ window: d.v }); break;
       case 'cpsv': S.cpSet({ sv: d.v === '1' }); break;
       case 'gmon': S.gmSet({ on: d.v === '1' }); break;
