@@ -21,7 +21,7 @@
       let d = ''; v.forEach((b, i) => { const x = px((i + 0.5) * W.BW), y = Y + Ht - Math.min(1, b / max) * (Ht - 6); d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); });
       s += '<path d="' + d + '" fill="none" stroke="#7ff0c6" stroke-width="1.4"/>';
       s += '<text x="' + (X + 6) + '" y="' + (Y + 12) + '" class="ax">peak scale ' + n0(max) + ' counts/min per 5 keV</text>';
-      const pk = W.peakKeV(res); if (pk) s += '<text x="' + px(pk) + '" y="' + (Y + 26) + '" class="pk" text-anchor="middle">\u25bc ' + pk + ' keV</text>';
+      W.peaks(res).forEach((pk, i) => { s += '<text x="' + px(pk) + '" y="' + (Y + 26 + (i % 2) * 12) + '" class="pk" text-anchor="middle">\u25bc ' + pk + ' keV</text>'; });
     } else s += '<text x="' + (X + Wd / 2) + '" y="' + (Y + Ht / 2) + '" class="ax" text-anchor="middle">Count a sample to see its spectrum.</text>';
     return s + '</svg>';
   }
@@ -47,6 +47,21 @@
       h += '</tbody></table>';
       if (c.surface != null) h += '<div class="verdict ' + (c.ok ? 'pass' : 'fail') + '">' + (c.ok ? 'Below the action level for this area.' : 'Above the action level. ' + (res.wipe.key === 'pkg' ? 'Isolate the package and notify the RSO.' : 'Clean the area and wipe it again.')) + '</div>';
     } else h += '<small class="muted">The window does not cover this nuclide, so no efficiency is available.</small>';
+    return h + mixBlock(res);
+  }
+  function mixBlock(res) {
+    const w = st(), pk = W.peaks(res), nucs = Object.keys(W.LINES);
+    const sel = i => '<select id="wcMix' + i + '" aria-label="Nuclide ' + (i + 1) + '"><option value="">none</option>' + nucs.map(k => '<option' + (w.mix[i] === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>';
+    let h = '<h4>Mixed samples</h4><small class="muted">Peaks found: ' + (pk.length ? pk.join(', ') + ' keV' : 'none above the noise') + '. One wipe can hold several nuclides, and weaker peaks need a longer count to show up. Pick the ones you see and the counter separates them using a window on each peak.</small>' +
+      '<div class="rowf"><label class="field">Nuclide 1' + sel(0) + '</label><label class="field">Nuclide 2' + sel(1) + '</label><label class="field">Nuclide 3' + sel(2) + '</label><button class="btn" data-wc="resolve">Separate them</button></div>';
+    if (res.mixOut) {
+      const m = res.mixOut;
+      if (m.err) h += '<div class="hint">' + esc(m.err) + '</div>';
+      else {
+        h += '<table class="tbl"><thead><tr><th>Nuclide</th><th>Window (keV)</th><th>On the wipe</th></tr></thead><tbody>' + m.rows.map(r => '<tr><td>' + r.nuc + '</td><td class="num">' + Math.round(r.win[0]) + '\u2013' + Math.round(r.win[1]) + '</td><td class="num">' + n0(r.dpm) + ' dpm</td></tr>').join('') + '</tbody></table>';
+        if (m.surface != null) h += '<table class="tbl"><tbody><tr><td>Total removable on the surface</td><td class="num">' + n0(m.surface) + ' dpm over ' + res.wipe.area + ' cm\u00b2</td></tr><tr><td>Compared with the action level</td><td class="num">' + n0(m.compare) + ' ' + m.unit + ' vs ' + n0(m.limit) + '</td></tr></tbody></table><div class="verdict ' + (m.ok ? 'pass' : 'fail') + '">' + (m.ok ? 'Total is below the action level.' : 'Total is above the action level. Clean and wipe again.') + '</div>';
+      }
+    }
     return h;
   }
   function qcCard() {
@@ -84,6 +99,7 @@
       case 'wipe': msg = W.takeWipe(d.v) || 'Wipe taken and added to the tray.'; break;
       case 'decon': msg = W.decon(d.v); break;
       case 'constancy': { const lo = w.win; if (!(lo[0] >= 500)) { msg = 'Set a Cs-137 window (the Cs-137 preset) before the constancy test.'; break; } W.constancy(); break; }
+      case 'resolve': if (w.res && w.res.sel !== 'bkg') w.res.mixOut = W.resolve(w.res, w.mix); break;
       case 'autogain': msg = W.autoGain(); break;
       case 'fault': W.injectFault(d.v); break;
       case 'clearfaults': W.clearFaults(); break;
@@ -95,6 +111,7 @@
     const t = ev.target, w = st();
     if (t.name === 'wcs') w.sel = t.value;
     else if (t.id === 'wcMins') w.mins = +t.value;
+    else if (/^wcMix\d$/.test(t.id)) { w.mix[+t.id.slice(5)] = t.value; }
     else if (t.id === 'wcAssume') { w.assume = t.value; refresh(); }
     else if (t.id === 'wcLo' || t.id === 'wcHi') { msg = W.setWindow(document.getElementById('wcLo').value, document.getElementById('wcHi').value); refresh(); }
   });

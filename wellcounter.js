@@ -29,11 +29,12 @@
     if (!lab.wc) lab.wc = {
       drift: 1, gainSet: 1, win: [30, 800], sel: 'bkg', mins: 1, assume: 'Tc-99m', wipes: [], n: 1, bg: null, res: null, qc: null, log: [], bgBase: 55, bgx: 1,
       limit: 2000, pkgLimit: 6600, chkDpm: 120000,
+      mix: ['Tc-99m', 'Lu-177', ''],
       spots: {
-        prep: { where: 'Dose prep hood surface', nuc: 'Tc-99m', dpm: 12000, area: 100 },
-        sink: { where: 'Sink and drain rim', nuc: 'Lu-177', dpm: 5200, area: 100 },
-        floor: { where: 'Floor by the dose calibrator', nuc: 'F-18', dpm: 700, area: 100 },
-        bench: { where: 'Bench top by the console', nuc: null, dpm: 0, area: 100 }
+        prep: { where: 'Dose prep hood surface', comps: [{ nuc: 'Tc-99m', dpm: 9000 }, { nuc: 'Lu-177', dpm: 7000 }], area: 100 },
+        sink: { where: 'Sink and drain rim', comps: [{ nuc: 'Lu-177', dpm: 5200 }], area: 100 },
+        floor: { where: 'Floor by the dose calibrator', comps: [{ nuc: 'F-18', dpm: 1800 }, { nuc: 'Tc-99m', dpm: 400 }], area: 100 },
+        bench: { where: 'Bench top by the console', comps: [], area: 100 }
       }
     };
     return lab.wc;
@@ -69,15 +70,16 @@
   }
   function sample(sel) {
     const w = ensure(), lab = A.LAB;
-    if (sel === 'bkg') return { nuc: null, dpm: 0 };
-    if (sel === 'chk') return { nuc: 'Cs-137', dpm: w.chkDpm * 1.01 };
+    if (sel === 'bkg') return { comps: [] };
+    if (sel === 'chk') return { comps: [{ nuc: 'Cs-137', dpm: w.chkDpm * 1.01 }] };
     const s = w.wipes.find(x => x.id === sel); if (!s) return null;
-    return { nuc: s.nuc, dpm: s.nuc ? s.dpm0 * Math.pow(0.5, (lab.t - s.t0) / H / E.NUC[s.nuc].t) : 0, wipe: s };
+    return { comps: s.comps.map(c => ({ nuc: c.nuc, dpm: c.dpm0 * Math.pow(0.5, (lab.t - s.t0) / H / E.NUC[c.nuc].t) })), wipe: s };
   }
   function count(sel, mins, quiet) {
     const w = ensure(), sm = sample(sel); if (!sm) return 'Pick a sample first.';
     mins = +mins || 1;
-    const rb = rateBins(sm.nuc, sm.dpm, w.drift / w.gainSet), bb = bgBins(w.bgx), bins = new Array(NB);
+    const rb = new Float64Array(NB); sm.comps.forEach(c => { const r = rateBins(c.nuc, c.dpm, w.drift / w.gainSet); for (let i = 0; i < NB; i++) rb[i] += r[i]; });
+    const bb = bgBins(w.bgx), bins = new Array(NB);
     for (let i = 0; i < NB; i++) bins[i] = poisson((rb[i] + bb[i]) * mins);
     A.setClock(mins * 60e3);
     const gross = winSum(bins, w.win[0], w.win[1]);
@@ -112,17 +114,48 @@
   }
   function takeWipe(key) {
     const w = ensure(), lab = A.LAB; let sp;
-    if (key === 'pkg') { const k = root.DoseApp.Survey.ensure().pkg; sp = { where: 'Incoming package exterior', nuc: 'Lu-177', dpm: k.leak ? 30000 : 0, area: 300 }; }
+    if (key === 'pkg') { const k = root.DoseApp.Survey.ensure().pkg; sp = { where: 'Incoming package exterior', comps: k.leak ? [{ nuc: 'Lu-177', dpm: 30000 }] : [], area: 300 }; }
     else sp = w.spots[key];
     if (!sp) return 'Unknown location.';
-    const wp = { id: 'w' + w.n++, key, where: sp.where, area: sp.area, nuc: sp.dpm > 0 ? sp.nuc : null, dpm0: sp.dpm * REMOVAL, t0: lab.t };
+    const wp = { id: 'w' + w.n++, key, where: sp.where, area: sp.area, comps: sp.comps.filter(c => c.dpm > 0).map(c => ({ nuc: c.nuc, dpm0: c.dpm * REMOVAL })), t0: lab.t };
     w.wipes.push(wp); w.sel = wp.id; return '';
   }
   function decon(key) {
     const w = ensure(), sp = w.spots[key];
     if (key === 'pkg') return 'Do not clean a package that leaks. Isolate it and call the RSO.';
     if (!sp) return 'Unknown location.';
-    sp.dpm *= 0.03; return 'Cleaned ' + sp.where.toLowerCase() + '. Wipe it again to confirm.';
+    sp.comps.forEach(c => { c.dpm *= 0.03; }); return 'Cleaned ' + sp.where.toLowerCase() + '. Wipe it again to confirm.';
+  }
+  /* peaks the person could pick out of a counted spectrum, in keV */
+  function peaks(res) {
+    const sm = []; for (let i = 0; i < NB; i++) sm.push((res.bins[i - 1] || 0) + res.bins[i] + (res.bins[i + 1] || 0));
+    const out = [];
+    for (let i = 4; i < NB - 4; i++) {
+      let top = true; for (let k = -3; k <= 3; k++) if (k && sm[i + k] > sm[i] + (k < 0 ? 0 : -1e-9) && sm[i + k] >= sm[i]) top = false;
+      const sh = (sm[i - 8 >= 0 ? i - 8 : 0] + sm[i + 8 < NB ? i + 8 : NB - 1]) / 2;
+      if (top && sm[i] > 40 && sm[i] > 1.8 * sh + 10) out.push(Math.round((i + 0.5) * BW));
+    }
+    return out.slice(0, 5);
+  }
+  const mainE = nuc => { const L = LINES[nuc]; return L.slice().sort((a, b) => b[1] - a[1])[0][0]; };
+  /* strip a mixture: one window on each chosen nuclide's main peak, solve for how much of each is present */
+  function resolve(res, nucs) {
+    const w = ensure(); if (!w.bg) return { err: 'Count a background first.' };
+    nucs = nucs.filter(Boolean).filter((n, i, a) => a.indexOf(n) === i); const n = nucs.length;
+    if (n < 1) return { err: 'Pick at least one nuclide.' };
+    const wins = nucs.map(k => { const e = mainE(k); return [Math.max(0, e * 0.8), Math.min(800, e * 1.25)]; });
+    const b = wins.map(wn => (winSum(res.bins, wn[0], wn[1]) - winSum(w.bg.bins, wn[0], wn[1]) * res.mins / w.bg.mins) / res.mins);
+    const M = wins.map(wn => nucs.map(k => effNominal(k, wn[0], wn[1])));
+    const aug = M.map((r, i) => r.concat(b[i]));
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(aug[r][c]) > Math.abs(aug[p][c])) p = r;
+      [aug[c], aug[p]] = [aug[p], aug[c]]; if (Math.abs(aug[c][c]) < 1e-9) return { err: 'Those windows overlap too much to separate the nuclides.' };
+      for (let r = 0; r < n; r++) if (r !== c) { const f = aug[r][c] / aug[c][c]; for (let k = c; k <= n; k++) aug[r][k] -= f * aug[c][k]; }
+    }
+    const rows = nucs.map((k, i) => ({ nuc: k, win: wins[i], dpm: Math.max(0, aug[i][n] / aug[i][i]) }));
+    const total = rows.reduce((a, r) => a + r.dpm, 0), out = { rows, total };
+    if (res.wipe) { out.surface = total / REMOVAL; out.per100 = out.surface / (res.wipe.area / 100); out.limit = res.wipe.key === 'pkg' ? w.pkgLimit : w.limit; out.compare = res.wipe.key === 'pkg' ? out.surface : out.per100; out.unit = res.wipe.key === 'pkg' ? 'dpm per 300 cm\u00b2' : 'dpm per 100 cm\u00b2'; out.ok = out.compare <= out.limit; }
+    return out;
   }
   /* 10 one-minute counts of the check source: chi-square, and rate against what the efficiency predicts */
   function constancy() {
@@ -140,5 +173,5 @@
   function injectFault(k) { if (FAULTS[k]) FAULTS[k][1](ensure()); }
   function clearFaults() { const w = ensure(); w.drift = 1; w.bgx = 1; w.gainSet = 1; }
 
-  root.DoseApp.WC = { NB, BW, LINES, ETA, PRESETS, CHI_LO, CHI_HI, REMOVAL, FAULTS, ensure, setWindow, count, netOf, peakKeV, convert, takeWipe, decon, constancy, autoGain, setGain, injectFault, clearFaults, effNominal, sample, rateBins, winSum };
+  root.DoseApp.WC = { NB, BW, LINES, ETA, PRESETS, CHI_LO, CHI_HI, REMOVAL, FAULTS, ensure, setWindow, count, netOf, peakKeV, convert, peaks, resolve, takeWipe, decon, constancy, autoGain, setGain, injectFault, clearFaults, effNominal, sample, rateBins, winSum };
 })(typeof window !== 'undefined' ? window : globalThis);
