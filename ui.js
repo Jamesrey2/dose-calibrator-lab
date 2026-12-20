@@ -8,9 +8,9 @@
   let flash = '';
   const SND = () => window.LabSound || { key(){}, tap(){}, drop(){}, remove(){}, settle(){}, pass(){}, fail(){}, hum(){}, setMuted(){}, muted:false };
   let lastLog = null, wasSettling = false;
-  let draftVol = {};
+  let draftVol = {}, labTz = 'EST', labMsg = {}, labOpen = {}, dialSrc = null, dialCustom = {}, dialTol = 1;
 
-  const TABS = [['qc', 'QC log'], ['lin', 'Linearity'], ['geo', 'Geometry'], ['dose', 'Dose prep'], ['faults', 'Faults'], ['guide', 'Guide']];
+  const TABS = [['qc', 'QC log'], ['dial', 'Dial lab'], ['lin', 'Linearity'], ['geo', 'Geometry'], ['dose', 'Dose prep'], ['faults', 'Faults'], ['guide', 'Guide']];
   const SKIPS = [['+15 min', 15 * 60e3], ['+1 h', 36e5], ['+6 h', 216e5], ['+1 day', 864e5], ['+1 week', 6048e5], ['+30 days', 2592e6]];
 
   const clockText = t => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(t);
@@ -148,6 +148,26 @@
     const gp = E.geomParts(src, L().chamber.raise || 0), p = x => ((x - 1) * 100 >= 0 ? '+' : '') + ((x - 1) * 100).toFixed(1) + '%';
     return '<table class="tbl" aria-label="Geometry factors"><thead><tr><th colspan="2">Response vs calibration geometry</th></tr></thead><tbody><tr><td>Height and column length</td><td class="num">' + p(gp.pos) + '</td></tr><tr><td>Volume (self-absorption)</td><td class="num">' + p(gp.vol) + '</td></tr><tr><td>Container wall (' + gp.body.wall + ')</td><td class="num">' + p(gp.wall) + '</td></tr><tr><td><b>Total</b></td><td class="num"><b>' + p(gp.total) + '</b></td></tr></tbody></table><small style="color:var(--muted)">Reference: 5 mL glass ampoule at standard height. The console assumes this geometry.</small>';
   }
+  function labelForm(s) {
+    if (s.kind !== 'patient') return '<small class="lock">Certified value, fixed for QC and reference sources.</small>';
+    const unit = s.labUnit || (s.A0 >= 1e5 ? 'GBq' : 'mCi'), amt = +(s.A0 / A.UCI[unit]).toPrecision(4), pt = A.partsIn(s.t0, labTz);
+    const opt = (list, v) => list.map(x => '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>').join('');
+    return '<details class="more labform" data-for="' + s.id + '"' + (labOpen[s.id] ? ' open' : '') + '><summary>Set label activity</summary><div class="lf">' +
+      '<label class="field">Activity<span class="two"><input id="lf-amt" type="number" min="0" step="any" value="' + amt + '"><select id="lf-unit" aria-label="Unit">' + opt(['GBq', 'MBq', 'mCi', '\u00b5Ci'], unit) + '</select></span></label>' +
+      '<label class="field">Volume (mL)<input id="lf-vol" type="number" min="0.05" step="0.05" value="' + s.vol + '"></label>' +
+      '<label class="field wide">Calibrated for (date)<input id="lf-date" type="date" value="' + pt.date + '"></label>' +
+      '<label class="field">Time<input id="lf-time" type="time" value="' + pt.time + '"></label><label class="field">Zone<select id="lf-tz">' + opt(Object.keys(A.TZ_OFF), labTz) + '</select></label>' +
+      '<div class="hint wide" id="lf-hint"></div>' +
+      '<button class="btn primary" data-act="setlabel" data-id="' + s.id + '">Set label</button>' +
+      (labMsg[s.id] ? '<small class="wide" role="status">' + esc(labMsg[s.id]) + '</small>' : '') + '</div></details>';
+  }
+  function labHint() {
+    const h = $('lf-hint'); if (!h) return;
+    const t = Date.parse($('lf-date').value + 'T' + $('lf-time').value + ':00' + (A.TZ_OFF[$('lf-tz').value] || '-07:00'));
+    if (isNaN(t)) { h.textContent = ''; return; }
+    const mst = A.partsIn(t, 'MST'), dh = (t - L().t) / 36e5;
+    h.textContent = 'On the lab clock (MST): ' + mst.time + ' on ' + mst.date + ', ' + (Math.abs(dh) < 0.05 ? 'right now' : Math.abs(dh).toFixed(1) + ' h ' + (dh > 0 ? 'ahead of' : 'before') + ' the lab clock now') + '.';
+  }
   function srcCard(s) {
     const inC = L().chamber.srcId === s.id, open = s.container === 'vial' || s.container === 'syringe';
     const meta = s.container + (open ? ', ' + s.vol.toFixed(2).replace(/\.?0+$/, '') + ' mL' : '') + ', lot ' + s.lot;
@@ -156,7 +176,7 @@
     if (open) act += ['1', '2', '5'].map(m => '<button class="btn" data-act="dil" data-id="' + s.id + '" data-ml="' + m + '" title="Add diluent">+' + m + ' mL</button>').join('');
     if (s.container === 'vial') act += '<input id="draw-' + s.id + '" type="number" min="0.05" step="0.05" value="' + (draftVol[s.id] || 0.25) + '" aria-label="mL to draw"><button class="btn" data-act="draw" data-id="' + s.id + '">Draw mL</button>';
     if (s.kind === 'patient' && s.container !== 'vial' && s.id !== 'lu_v') act += '<button class="btn danger" data-act="discard" data-id="' + s.id + '">Discard</button>';
-    return '<div class="src ' + (inC ? 'in' : '') + '"><div class="src-h"><b>' + esc(s.label) + '</b><small>' + esc(s.nuc) + '</small></div><small>' + esc(meta) + '</small>' + cert + '<div class="src-act">' + act + '</div></div>';
+    return '<div class="src ' + (inC ? 'in' : '') + '"><div class="src-h"><b>' + esc(s.label) + '</b><small>' + esc(s.nuc) + '</small></div><small>' + esc(meta) + '</small>' + cert + '<div class="src-act">' + act + '</div>' + labelForm(s) + '</div>';
   }
   function raiseLabel() { const r = L().chamber.raise || 0; return r ? r.toFixed(1) + ' cm above standard' : 'standard height'; }
   let selId = null, fxDrop = false;
@@ -185,6 +205,7 @@
     $('rack').innerHTML = '<div class="tray"><div class="tray-h">Source rack<span>drag into the chamber</span></div>' +
       groups.map(g => '<div class="group-h">' + g[0] + '</div><div class="tiles">' + lab.sources.filter(g[1]).map(tile).join('') + '</div>').join('') + '</div>' +
       (sel ? '<div class="inspect">' + srcCard(sel) + '</div>' : '');
+    labHint();
   }
   function renderBoard() {
     $('board').innerHTML = A.status().map(s => '<div class="bchip ' + s.state + '" title="' + esc(s.text) + '"><i></i><span><b>' + esc(s.name) + '</b>' + esc(s.text) + '</span></div>').join('');
@@ -419,10 +440,42 @@
       '<h3>Changing a dial setting (calibration number)</h3><ol><li>CAL# \u203a pick the nuclide \u203a Enter new number.</li><li>Dial-in practice: place the Lu-177 reference ampoule, run TEST \u203a Accuracy on it, change the Lu-177 cal # and repeat until the reading is within 1% of the certificate. The reading goes down when the cal # goes up. Record the number you settle on, then verify the therapy vial on the Dose prep tab.</li><li>The simulator\u2019s \u201ctrue\u201d Lu-177 value is arbitrary. Determine your real setting on your own unit with a traceable standard in your clinical geometry.</li></ol>' +
       '<h3>What is simulated, and what is not</h3><ul><li>Cal numbers: Tc-99m 080, Co-57 112, Co-60 990, Ga-67 100, In-111 303, I-123 277, I-125 319, I-131 151, Tl-201 205, Xe-133 188, Ra-226 778 from the CRC-25R manual; F-18 450, Ga-68 442 (447 syringe), Ba-133 626 and Cs-137 227 from the 2018 NIST-based update.</li><li>Test limits default to \u00b15% with an action level at \u00b110%. Your license and manufacturer instructions govern; confirm before copying these into a procedure.</li><li>Not simulated: Mo-99 breakthrough assay, the printer, USB, and the 55tR well-counter mode.</li></ul></div>';
   }
+
+  /* ---------- Dial lab: custom cal numbers against an expected activity ---------- */
+  const sgn = x => (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
+  const pillFor = r => '<span class="pill ' + (r.ok ? 'pass' : 'fail') + '">' + (r.ok ? 'within ' : 'outside ') + '\u00b1' + dialTol + '%</span>';
+  function dialOut(a) {
+    const bq = A.dev().ui.bq;
+    if (!a.custom) return '<p class="muted">Type a cal # to see the reading it would give.</p>';
+    const c = a.custom;
+    return '<div class="dialres"><span>Cal # <b>' + c.cal + '</b> would read</span><b class="big">' + esc(E.fmtText(c.reading, bq)) + '</b><span class="num">' + sgn(c.dev) + '</span>' + pillFor(c) + '</div>';
+  }
+  function renderDial() {
+    const lab = L(), dv = A.dev(), bq = dv.ui.bq;
+    const id = dialSrc && A.srcById(dialSrc) ? dialSrc : selId, src = A.srcById(id);
+    if (!src) return '<p class="muted">No sources on the rack.</p>';
+    const a = A.assay(id, +(dialCustom[src.nuc] || 0), dialTol);
+    const opts = lab.sources.map(x => '<option value="' + x.id + '"' + (x.id === id ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('');
+    const rows = a.rows.map(r => '<tr' + (r.ok ? ' class="okrow"' : '') + '><td class="num"><b>' + r.cal + '</b></td><td class="num">' + esc(E.fmtText(r.reading, bq)) + '</td><td class="num">' + sgn(r.dev) + '</td><td>' + (r.ok ? '<span class="pill pass">in tolerance</span> ' : '') + esc(r.tag) + '</td><td><button class="btn" data-act="diause" data-v="' + r.cal + '">Try</button></td></tr>').join('');
+    const ahead = src.t0 - lab.t;
+    return '<div class="dial"><p class="muted">Console: <b>' + esc(lab.devKey === '25R' ? 'CRC-25R' : 'CRC-55tR') + '</b>. Shows the reading the chamber would give with the dial set to each number, source at standard height, no sleeve. Higher cal # means lower reading.</p>' +
+      '<div class="row"><label class="field">Source<select id="dialSrc">' + opts + '</select></label><button class="btn" data-act="dialunits" title="Same switch as the console unit key">Units: ' + (bq ? 'Bq' : 'Ci') + '</button><label class="field">Tolerance (\u00b1%)<input id="dialTol" type="number" min="0.1" step="0.1" value="' + dialTol + '"></label></div>' +
+      '<p class="muted">' + esc(src.tag || (src.cert ? 'Certificate: ' + src.cert : '')) + '</p>' +
+      '<div class="stat3"><div><small>Expected now (decayed from the label)</small><b>' + esc(E.fmtText(a.expected, bq)) + '</b></div>' +
+      '<div><small>Reading with stored cal # ' + a.stored + '</small><b>' + esc(E.fmtText(a.current.reading, bq)) + '</b><span class="num">' + sgn(a.current.dev) + '</span> ' + pillFor(a.current) + '</div>' +
+      '<div><small>' + esc(src.nuc) + ' cal #, stored / default</small><b>' + a.stored + ' / ' + a.def + '</b>' + (a.stored !== a.def ? '<small>edited</small>' : '') + '</div></div>' +
+      (ahead > 60000 ? '<p><button class="btn" data-act="dialskip" data-id="' + src.id + '">Skip the lab clock to the label time (+' + (ahead / 36e5).toFixed(1) + ' h)</button></p>' : '') +
+      '<h4>Try a number</h4><div class="row"><input id="dialCustom" type="number" min="1" max="9999" step="1" value="' + esc(dialCustom[src.nuc] || '') + '" aria-label="Custom cal number" placeholder="cal #">' +
+      '<button class="btn" data-act="dialsuggest">Suggest from the readings</button><button class="btn primary" data-act="dialapply">Apply to console</button><button class="btn" data-act="dialdefault">Restore default (' + a.def + ')</button></div>' +
+      '<div id="dialOut" role="status">' + dialOut(a) + '</div>' +
+      '<h4>How the reading moves with the cal #</h4><table class="tbl" aria-label="Reading against cal number"><thead><tr><th>Cal #</th><th>Reading</th><th>vs expected</th><th></th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<small class="muted">Suggested number = stored cal # \u00d7 reading \u00f7 expected, rounded. Real units also add noise and your source\u2019s own uncertainty, so confirm with a repeat measurement on the console.</small></div>';
+  }
+
   function renderPanel() {
     renderTabs();
     const tab = L().tab;
-    $('panel').innerHTML = tab === 'qc' ? renderQC() : tab === 'lin' ? renderLin() : tab === 'geo' ? renderGeo() : tab === 'dose' ? renderDose() : tab === 'faults' ? renderFaults() : renderGuide();
+    $('panel').innerHTML = tab === 'qc' ? renderQC() : tab === 'dial' ? renderDial() : tab === 'lin' ? renderLin() : tab === 'geo' ? renderGeo() : tab === 'dose' ? renderDose() : tab === 'faults' ? renderFaults() : renderGuide();
     const b = $('blind'); if (b) b.onchange = () => { L().blind = b.checked; refresh(); };
   }
 
@@ -458,6 +511,19 @@
       case 'place': A.place(d.id); selId = d.id; fxDrop = true; SND().drop(); break;
       case 'remove': A.remove(); SND().remove(); break;
       case 'dil': A.addDiluent(d.id, +d.ml); break;
+      case 'setlabel': {
+        const v = k => { const e = $(k); return e ? e.value : ''; };
+        const unit = v('lf-unit'); labTz = v('lf-tz') || labTz;
+        const r = A.setLabel(d.id, { amount: v('lf-amt'), unit, vol: v('lf-vol'), date: v('lf-date'), time: v('lf-time'), tz: labTz });
+        const s0 = A.srcById(d.id); if (!r && s0) s0.labUnit = unit;
+        labMsg[d.id] = r || 'Label updated. Expected activity now follows this label.'; labOpen[d.id] = true; break;
+      }
+      case 'dialunits': { const u = A.dev().ui; u.bq = !u.bq; break; }
+      case 'diause': { const sx = A.srcById(dialSrc || selId); if (sx) dialCustom[sx.nuc] = d.v; break; }
+      case 'dialsuggest': { const ax = A.assay(dialSrc || selId, 0, dialTol); if (ax) dialCustom[ax.src.nuc] = ax.suggest; break; }
+      case 'dialapply': { const sx = A.srcById(dialSrc || selId), c = sx && +dialCustom[sx.nuc]; if (sx) flash = A.setCal(sx.nuc, c) || ('Cal # for ' + sx.nuc + ' set to ' + c + ' on the ' + L().devKey + '.'); break; }
+      case 'dialdefault': { const sx = A.srcById(dialSrc || selId); if (sx) { A.setCal(sx.nuc, E.NUC[sx.nuc].ds); delete dialCustom[sx.nuc]; } break; }
+      case 'dialskip': { const sx = A.srcById(d.id); if (sx && sx.t0 > L().t) A.setClock(sx.t0 - L().t); break; }
       case 'draw': { const inp = $('draw-' + d.id), ml = parseFloat(inp && inp.value); draftVol[d.id] = ml; if (ml > 0) { const s = A.draw(d.id, ml); flash = s ? 'Drew ' + ml + ' mL into ' + s.label + '.' : ''; } break; }
       case 'discard': A.discard(d.id); break;
       case 'elute': A.elute(); break;
@@ -481,6 +547,20 @@
     const k = map[ev.key] || (/^[0-9.]$/.test(ev.key) ? ev.key : null);
     if (k) { ev.preventDefault(); A.press(k); refresh(); }
   });
+
+
+  document.addEventListener('input', ev => {
+    const t = ev.target;
+    if (t.id === 'dialCustom') { const sx = A.srcById(dialSrc || selId); if (sx) { dialCustom[sx.nuc] = t.value; const ax = A.assay(sx.id, +t.value, dialTol); $('dialOut').innerHTML = dialOut(ax); } }
+    else if (t.closest && t.closest('.labform')) labHint();
+  });
+  document.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.id === 'dialSrc') { dialSrc = t.value; renderPanel(); }
+    else if (t.id === 'dialTol') { dialTol = Math.max(0.1, parseFloat(t.value) || 1); renderPanel(); }
+    else if (t.closest && t.closest('.labform')) labHint();
+  });
+  document.addEventListener('toggle', ev => { const f = ev.target; if (f.classList && f.classList.contains('labform')) { labOpen[f.dataset.for] = f.open; if (f.open) labHint(); } }, true);
 
   /* live readout: console, chamber tray and cable all follow the same reading */
   function tickLive() {

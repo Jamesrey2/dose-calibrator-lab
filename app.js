@@ -550,10 +550,62 @@
   function snapshot() { return JSON.parse(JSON.stringify(LAB)); }
   function restore(s) { if (s && s.devs) { LAB = s; seq = 1 + LAB.sources.length * 3; } }
 
+
+  /* ---------- label activity and dial lab ---------- */
+  const TZ_OFF = { EST: '-05:00', CST: '-06:00', MST: '-07:00', PST: '-08:00', UTC: '+00:00' };
+  const TZ_IANA = { EST: 'Etc/GMT+5', CST: 'Etc/GMT+6', MST: 'Etc/GMT+7', PST: 'Etc/GMT+8', UTC: 'UTC' };
+  const UCI = { '\u00b5Ci': 1, mCi: 1e3, MBq: 1 / 0.037, GBq: 1e3 / 0.037 };
+  function partsIn(t, tz) {
+    const z = TZ_IANA[tz] || tz;
+    const d = new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+    const h = new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', hour12: false }).format(t);
+    return { date: d, time: h };
+  }
+  /* Set what the label says (patient vials and syringes only; QC and reference sources keep their certificates). */
+  function setLabel(id, o) {
+    const s = srcById(id);
+    if (!s) return 'No such source.';
+    if (s.kind !== 'patient') return 'Reference and QC sources keep their certified value.';
+    const amt = parseFloat(o.amount), f = UCI[o.unit];
+    if (!(amt > 0) || !f) return 'Enter an activity above zero.';
+    const t0 = Date.parse(o.date + 'T' + o.time + ':00' + (TZ_OFF[o.tz] || '-07:00'));
+    if (isNaN(t0)) return 'Enter a valid date and time.';
+    const cap = s.cap || 10, vol = o.vol === '' || o.vol == null ? s.vol : parseFloat(o.vol);
+    if (!(vol >= 0.05) || vol > cap) return 'Volume must be 0.05 to ' + cap + ' mL for this container.';
+    s.A0 = amt * f; s.t0 = t0; s.vol = vol;
+    s.tag = 'Label: ' + amt + ' ' + o.unit + ' in ' + vol + ' mL at ' + o.time + ' ' + (o.tz || 'MST');
+    return '';
+  }
+  /* Reading this console would show for a source at standard height with a trial cal number. */
+  function previewReading(src, cal) {
+    const dv = dev(), nuc = src.nuc;
+    const d2 = Object.assign({}, dv, { cal: Object.assign({}, dv.cal, { [nuc]: cal }) });
+    return E.read(d2, { srcId: src.id, sleeve: 0, raise: 0 }, LAB.sources, LAB.t, nuc, { noNoise: true });
+  }
+  function defaultCal(src) { return E.NUC[src.nuc].ds; }
+  function assay(id, custom, tol) {
+    const src = srcById(id); if (!src) return null;
+    const dv = dev(), nuc = src.nuc, stored = dv.cal[nuc], expected = E.activity(src, LAB.t);
+    const row = (cal, tag) => { const r = previewReading(src, cal), d = (r / expected - 1) * 100; return { cal, tag, reading: r, dev: d, ok: Math.abs(d) <= tol }; };
+    const suggest = Math.max(1, Math.round(stored * previewReading(src, stored) / expected));
+    const set = new Map();
+    const put = (c, tag) => { c = Math.round(c); if (c < 1 || c > 9999) return; if (!set.has(c)) set.set(c, []); if (tag) set.get(c).push(tag); };
+    [-0.2, -0.1, -0.05, -0.02, 0.02, 0.05, 0.1, 0.2].forEach(k => put(stored * (1 + k)));
+    put(stored, 'stored'); put(defaultCal(src), 'default'); put(suggest, 'suggested');
+    const rows = [...set.keys()].sort((a, b) => a - b).map(c => row(c, set.get(c).join(', ')));
+    return { src, nuc, stored, def: defaultCal(src), expected, suggest, rows, current: row(stored, 'stored'), custom: custom > 0 ? row(Math.round(custom), 'custom') : null };
+  }
+  function setCal(nuc, v) {
+    if (!E.NUC[nuc]) return 'Unknown nuclide.';
+    if (!(v >= 1 && v <= 9999) || v !== Math.round(v)) return 'Cal # is a whole number 1 to 9999.';
+    dev().cal[nuc] = v; return '';
+  }
+
   root.DoseApp = {
     E, get LAB() { return LAB; }, dev, srcById, inChamber, press, view, live, activateItem, status, setClock, place, remove, setSleeve,
     addDiluent, addGeoKit, setRaise, draw, elute, discard, injectFault, clearFaults, activeFaults, FAULTS, neededNow, dispense, runDecaySeries,
-    recordPoint, evaluate, fmtDate, fmtTime, certA, reset, snapshot, restore, PRESETS, USER_KEYS, NUC_ORDER, calStr, pad, rd, backgroundKey
+    recordPoint, evaluate, fmtDate, fmtTime, certA, reset, snapshot, restore, PRESETS, USER_KEYS, NUC_ORDER, calStr, pad, rd, backgroundKey,
+    setLabel, assay, setCal, previewReading, partsIn, TZ_OFF, UCI
   };
   if (typeof module !== 'undefined') module.exports = root.DoseApp;
 })(typeof window !== 'undefined' ? window : globalThis);

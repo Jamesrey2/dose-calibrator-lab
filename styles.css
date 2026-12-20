@@ -205,3 +205,26 @@ svg text{font-family:var(--font-ui)}
 .src small{color:var(--muted);font-size:12px}
 .src-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .src-act input{width:64px;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+
+/* label form and Dial lab */
+.lock{color:var(--muted);font-size:11.5px}
+.labform{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.lf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lf .wide{grid-column:1/-1}
+.lf .two{display:flex;gap:5px}
+.lf .two input,.lf .two select{min-width:0;flex:1}
+.lf input,.lf select{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 6px;width:100%}
+.hint{font-size:11.5px;color:var(--muted)}
+.dial h4{margin:16px 0 8px;font-size:13px}
+.dial .muted,.muted{color:var(--muted);font-size:12.5px}
+.dial .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.dial input,.dial select{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.dial #dialCustom{width:110px}
+.stat3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0}
+.stat3>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+.stat3 small{color:var(--muted);font-size:11.5px}
+.stat3 b{font-family:var(--font-mono);font-size:17px}
+.dialres{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin-top:10px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.dialres .big{font-family:var(--font-mono);font-size:19px;color:var(--accent)}
+.okrow td{background:rgba(95,212,147,.08)}
+.num{font-family:var(--font-mono)}
