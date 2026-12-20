@@ -5,7 +5,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const SND = () => window.LabSound || { click() {} };
   const K = 100, OX = 20, OY = 26;
-  let selMeter = 'cp', host = null, drag = null, msg = '', last = Date.now();
+  let selMeter = 'cp', view = 'all', host = null, drag = null, msg = '', last = Date.now();
   const R = () => S.ensure();
   const fmt = v => !isFinite(v) ? '--' : v < 0.1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0);
   const px = x => OX + x * K, py = y => OY + y * K;
@@ -122,8 +122,13 @@
     return '<div class="rbox"><h4>Reading log</h4>' + (lg.length ? '<table class="tbl"><thead><tr><th>Lab time</th><th>Meter</th><th>Position (m)</th><th>Reading</th></tr></thead><tbody>' + rows + '</tbody></table><div class="rowf"><button class="btn" data-room="clearlog">Clear log</button></div>' : '<small class="muted">Nothing logged yet. Press \u201cLog this reading\u201d on a meter.</small>') +
       '<details class="why"><summary>Meter faults to practice with</summary><div class="rowf">' + f + '<button class="btn" data-room="clearfaults">Clear meter faults</button></div></details></div>';
   }
+  function viewBox() {
+    const z = S.ZONES.find(q => q[0] === view); if (!z) return '0 0 680 420';
+    return (px(z[2]) - 24) + ' 0 ' + ((z[3] - z[2]) * K + 48) + ' 420';
+  }
   function html() {
-    return '<div class="room"><div class="rplan"><svg id="planSvg" viewBox="0 0 680 420" role="group" aria-label="Floor plan of the lab. Drag the meters and sources."><g id="planG">' + planInner() + '</g></svg>' +
+    const vb = [['all', 'Whole room']].concat(S.ZONES.map(z => [z[0], z[1]]));
+    return '<div class="room"><div class="rplan"><div class="seg viewseg" role="group" aria-label="Zoom the plan to a station">' + vb.map(v => '<button class="btn" data-room="view" data-v="' + v[0] + '" aria-pressed="' + (view === v[0]) + '">' + v[1] + '</button>').join('') + '</div><svg id="planSvg" viewBox="' + viewBox() + '" role="group" aria-label="Floor plan of the lab. Drag the meters and sources." style="touch-action:none"><g id="planG">' + planInner() + '</g></svg>' +
       '<div class="legend"><span><i style="background:#e8892c"></i>Cutie Pie</span><span><i style="background:#2fb37a"></i>GM pancake</span><span><i class="ring"></i>in lead pig</span><span><i class="ringr"></i>bare</span><span class="muted">100 px = 1 m</span></div></div>' +
       '<div class="rmeters">' + cpCard() + gmCard() + '</div><div class="rbottom">' + placement() + recvCard() + logCard() + '</div></div>';
   }
@@ -177,6 +182,7 @@
     const d = b.dataset, r = R(); msg = '';
     switch (d.room) {
       case 'cprange': if (d.v === 'off' || d.v === 'bat') S.cpSet({ mode: d.v }); else S.cpSet({ mode: 'meas', range: +d.v.slice(1) }); break;
+      case 'view': view = d.v; break;
       case 'cpwin': S.cpSet({ window: d.v }); break;
       case 'cpsv': S.cpSet({ sv: d.v === '1' }); break;
       case 'gmon': S.gmSet({ on: d.v === '1' }); break;

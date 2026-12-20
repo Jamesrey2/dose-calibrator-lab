@@ -271,9 +271,33 @@
   /* drag and drop: rack tile into the chamber, vertical drag on either handle */
   let drag = null;
   const overChamber = ev => { const r = $('wellDrop').getBoundingClientRect(); return ev.clientX >= r.left - 10 && ev.clientX <= r.right + 10 && ev.clientY >= r.top - 10 && ev.clientY <= r.bottom + 10; };
+  const HOLD_MS = 230, HOLD_SLOP = 10;
+  function startShelf(x, y) {
+    if (!drag || drag.kind !== 'pending') return;
+    const s = A.srcById(drag.id), ghost = document.createElement('div');
+    ghost.className = 'ghost' + (drag.touch ? ' touch' : ''); ghost.innerHTML = icon(s) + '<span>' + esc(s.label) + '</span>'; document.body.appendChild(ghost);
+    drag.kind = 'shelf'; drag.ghost = ghost; drag.lx = x; drag.ly = y; moveGhost({ clientX: x, clientY: y });
+    if (drag.touch) { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} document.body.classList.add('dragging'); autoScroll(); }
+  }
+  /* while carrying a source near the top or bottom edge of the screen, scroll the page so a far-away chamber can be reached */
+  function autoScroll() {
+    const step = () => {
+      if (!drag || drag.kind !== 'shelf') return;
+      const h = window.innerHeight, edge = 90; let v = 0;
+      if (drag.ly > h - edge) v = Math.min(20, (drag.ly - (h - edge)) / 3); else if (drag.ly < edge) v = -Math.min(20, (edge - drag.ly) / 3);
+      if (v) { window.scrollBy(0, v); drag.ghost.classList.add('scrolling'); $('wellDrop').classList.toggle('hot', overChamber({ clientX: drag.lx, clientY: drag.ly })); }
+      drag.raf = requestAnimationFrame(step);
+    };
+    drag.raf = requestAnimationFrame(step);
+  }
   document.addEventListener('pointerdown', ev => {
     const tile = ev.target.closest && ev.target.closest('[data-tile]');
-    if (tile && ev.button === 0) { drag = { kind: 'pending', id: tile.dataset.tile, x: ev.clientX, y: ev.clientY }; return; }
+    if (tile && ev.button === 0) {
+      const touch = ev.pointerType === 'touch' || ev.pointerType === 'pen';
+      drag = { kind: 'pending', id: tile.dataset.tile, x: ev.clientX, y: ev.clientY, touch, lx: ev.clientX, ly: ev.clientY };
+      if (touch) drag.timer = setTimeout(() => startShelf(drag.lx, drag.ly), HOLD_MS);
+      return;
+    }
     const sg = ev.target.closest && ev.target.closest('[data-src-drag]');
     if (sg) {
       ev.preventDefault();
@@ -282,16 +306,18 @@
     }
   });
   function moveGhost(ev) {
-    drag.ghost.style.left = ev.clientX + 12 + 'px'; drag.ghost.style.top = ev.clientY + 12 + 'px';
+    const t = drag.touch;
+    drag.ghost.style.left = (t ? ev.clientX - 44 : ev.clientX + 12) + 'px'; drag.ghost.style.top = (t ? ev.clientY - 78 : ev.clientY + 12) + 'px';
     $('wellDrop').classList.toggle('hot', overChamber(ev));
   }
   document.addEventListener('pointermove', ev => {
     if (!drag) return;
+    drag.lx = ev.clientX; drag.ly = ev.clientY;
     if (drag.kind === 'pending') {
-      if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 6) return;
-      const s = A.srcById(drag.id), ghost = document.createElement('div');
-      ghost.className = 'ghost'; ghost.innerHTML = icon(s) + '<span>' + esc(s.label) + '</span>'; document.body.appendChild(ghost);
-      drag.kind = 'shelf'; drag.ghost = ghost; moveGhost(ev); return;
+      const moved = Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y);
+      if (drag.touch) { if (moved > HOLD_SLOP) { clearTimeout(drag.timer); drag = null; } return; } // moved before the hold: it is a scroll
+      if (moved < 6) return;
+      startShelf(ev.clientX, ev.clientY); return;
     }
     if (drag.kind === 'shelf') { moveGhost(ev); return; }
     const dz = (drag.y0 - ev.clientY) / drag.pxcm;
@@ -302,17 +328,20 @@
   });
   function endDrag(ev) {
     if (!drag) return;
-    const d = drag; drag = null;
+    const d = drag; drag = null; clearTimeout(d.timer); if (d.raf) cancelAnimationFrame(d.raf); document.body.classList.remove('dragging');
     if (d.kind === 'pending') return;
     if (d.kind === 'shelf') {
-      const over = overChamber(ev);
+      const over = ev.type !== 'pointercancel' && overChamber(ev);
       d.ghost.remove(); $('wellDrop').classList.remove('hot');
       if (over) { A.place(d.id); selId = d.id; fxDrop = true; SND().drop(); }
-    } else { $('wellHost').style.opacity = 1; $('isoHost').style.opacity = 1; if (d.out) { A.remove(); SND().remove(); } }
+    } else { $('wellHost').style.opacity = 1; $('isoHost').style.opacity = 1; if (d.out && ev.type !== 'pointercancel') { A.remove(); SND().remove(); } }
     refresh();
   }
   document.addEventListener('pointerup', endDrag);
   document.addEventListener('pointercancel', endDrag);
+  /* once a source is picked up, the finger must move the source, not the page */
+  document.addEventListener('touchmove', ev => { if (drag && (drag.kind === 'shelf' || drag.kind === 'src') && ev.cancelable) ev.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('[data-tile],.ghost')) ev.preventDefault(); });
   document.addEventListener('click', ev => {
     const t = ev.target.closest && ev.target.closest('[data-tile]'); if (!t) return;
     selId = t.dataset.tile; SND().tap(); renderRack();
