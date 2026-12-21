@@ -16,7 +16,7 @@
     g.fillStyle = 'rgba(8,12,16,.72)'; const tw = Math.min(246, g.measureText(text).width + 22); g.fillRect(128 - tw / 2, 8, tw, 48);
     g.fillStyle = color || '#e6f1f7'; g.fillText(text, 128, 33);
     const t = new T.CanvasTexture(c), m = new T.SpriteMaterial({ map: t, depthTest: false, transparent: true });
-    const s = new T.Sprite(m); s.scale.set(w || 0.5, (w || 0.5) / 4, 1); s.renderOrder = 10; s.userData.text = text; return s;
+    const s = new T.Sprite(m); s.scale.set(w || 0.5, (w || 0.5) / 4, 1); s.renderOrder = 10; s.userData.text = text; s.raycast = function () {}; return s;
   }
   const box = (w, h, d, col, o) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial(Object.assign({ color: col, roughness: .7, metalness: .1 }, o || {}))); m.castShadow = m.receiveShadow = true; return m; };
   const cyl = (r, h, col, o, seg) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, h, seg || 28), new T.MeshStandardMaterial(Object.assign({ color: col, roughness: .55, metalness: .25 }, o || {}))); m.castShadow = m.receiveShadow = true; return m; };
@@ -308,6 +308,6 @@
       if (!ctx.running) { ctx.running = true; requestAnimationFrame(frame); }
     },
     look(v) { if (ctx) look(v); },
-    project(key) { const o = ctx && ctx.objs[key]; if (!o) return null; const v = o.position.clone(); v.y += 0.08; v.project(ctx.cam); const r = ctx.canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }
+    project(key) { const o = ctx && ctx.objs[key]; if (!o) return null; const v = o.position.clone(); v.y += key === 'cp' ? 0.17 : 0.06; v.project(ctx.cam); const r = ctx.canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }
   };
 })(window);
