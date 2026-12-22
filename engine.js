@@ -31,6 +31,10 @@
   const QC_NUCS = ['Co-57', 'Ba-133', 'Cs-137', 'Co-60', 'Ra-226'];
   const SLEEVES = [1, 0.78, 0.5, 0.3, 0.18, 0.1, 0.05]; // generic set; index 0 = none
   const HV_NOMINAL = 150;
+  const ROUTINE = ['Tc-99m', 'F-18', 'I-131', 'Lu-177']; // settings checked every day with the long-lived source
+  const MO_T = 65.94, MO_BR = 0.876;                      // Mo-99 half-life (h) and branch to Tc-99m
+  const MO_LIMIT = 0.15;                                  // uCi Mo-99 per mCi Tc-99m, 10 CFR 35.204
+  const EXPIRY_H = 12;                                    // eluate use limit after elution, h
   const UCI_PER_MBQ = 1 / 0.037;
 
   /* Seeded RNG so each console keeps the same hidden unit-to-unit variation. */
@@ -61,7 +65,7 @@
       model, variation, cal,
       bkgTrue: 0.10, bkgStored: 0.10, bkgLimit: 0.5,
       faults: { drift: 0, sat: 0, offset: 0, hvLow: false, contam: 0 },
-      dailySources: ['Cs-137', 'Co-57'],
+      baseCal: Object.assign({}, cal), dailySources: ['Cs-137', 'Co-57'],
       tol: { constancy: 5, accuracy: 5, linearity: 5, geometry: 5, repair: 10 }
     };
   }
@@ -121,6 +125,25 @@
   function geometry(src, raise) { return geomParts(src, raise).total; }
   function hv(dev) { return dev.faults.hvLow ? 127.4 : HV_NOMINAL + 0.6; }
 
+  /* Mo-99 carried into an eluate, uCi */
+  function molyActivity(src, t) { return src.mo0 ? src.mo0 * Math.pow(0.5, (t - src.t0) / H / MO_T) : 0; }
+  /* Inside the lead moly shield the 140 keV photons stop and the 740 keV Mo-99 photons get through.
+     The console's Mo assay factor is folded in, so an eluate reads directly in uCi of Mo-99. */
+  function shielded(src, t) { return src.nuc === 'Tc-99m' ? molyActivity(src, t) + trueActivity(src, t) * 1e-7 : trueActivity(src, t) * 0.05; }
+
+  /* Tc-99m waiting on a generator column, uCi. gen: mo0 (uCi Mo-99 at the last elution), last (time), left (Tc-99m left behind). */
+  function genYield(gen, t) {
+    const h = Math.max(0, (t - gen.last) / H), lt = Math.LN2 / NUC['Tc-99m'].t, lm = Math.LN2 / MO_T;
+    const mo = Math.exp(-lm * h), tc = Math.exp(-lt * h);
+    return { mo: gen.mo0 * mo, tc: gen.mo0 * MO_BR * lt / (lt - lm) * (mo - tc) + gen.left * tc, hours: h };
+  }
+
+  /* What a healthy console with its accepted cal numbers would show for a source on another nuclide's setting. */
+  function reference(dev, src, t, setting) {
+    const ref = Object.assign({}, dev, { cal: dev.baseCal, faults: { drift: 0, sat: 0, offset: 0, hvLow: false, contam: 0 }, bkgStored: dev.bkgTrue });
+    return read(ref, { srcId: src.id, sleeve: 0, raise: 0 }, [src], t, setting, { noNoise: true });
+  }
+
   /* Displayed activity in uCi for the source currently in the chamber.
      settingNuc = nuclide selected on the console. */
   function read(dev, chamber, sources, t, settingNuc, opt) {
@@ -132,7 +155,7 @@
     const src = chamber.srcId && sources.find(s => s.id === chamber.srcId);
     if (src) {
       const sleeve = SLEEVES[chamber.sleeve || 0] * (chamber.sleeve ? 1 + 0.004 * (chamber.sleeve % 3 - 1) : 1);
-      const A = trueActivity(src, t) * sleeve;
+      const A = (chamber.shield ? shielded(src, t) : trueActivity(src, t)) * sleeve;
       const satK = f.sat * (f.hvLow ? 2 : 1);
       const nl = Math.max(0.2, 1 - satK * Math.pow(A / 5e5, 1.5));
       const hvK = f.hvLow ? 0.985 : 1;
@@ -216,14 +239,15 @@
     const take = Math.min(vol, vial.vol);
     const syr = {
       id, label: vial.nuc + ' syringe', nuc: vial.nuc, A0: conc * take, t0: t,
-      vol: take, container: 'syringe', kind: 'patient', lot: vial.lot
+      vol: take, cap: 10, container: 'syringe', kind: 'patient', lot: vial.lot, hidden: vial.hidden
     };
+    const mo = molyActivity(vial, t); syr.mo0 = mo * take / vial.vol; vial.mo0 = mo - syr.mo0;
     vial.A0 = A - conc * take; vial.t0 = t; vial.vol = Math.max(vial.vol - take, 0.01);
     return syr;
   }
 
   root.DoseEngine = {
-    NUC, QC_NUCS, SLEEVES, HV_NOMINAL, UCI_PER_MBQ, H,
+    NUC, QC_NUCS, ROUTINE, MO_LIMIT, EXPIRY_H, molyActivity, genYield, reference, SLEEVES, HV_NOMINAL, UCI_PER_MBQ, H,
     newDevice, activity, trueActivity, read, measureBackground, hv, fmt, fmtText,
     devPct, grade, evalDecayLinearity, evalSleeve, evalGeometry, drawDose,
     geometry, geomParts, body, profile, WELL, trueDS, nominalDS, setRng, gauss
