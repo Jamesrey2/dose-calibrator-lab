@@ -185,7 +185,7 @@
     svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
   }
   function fillPlacement() { const m = R()[selMeter], x = document.getElementById('rmX'), y = document.getElementById('rmY'); if (x) { x.value = m.x; y.value = m.y; } }
-  function refreshAll() { if (host && host.isConnected) { host.innerHTML = html(); mount(host); } }
+  function refreshAll() { if (host && host.isConnected) { const x = (host.querySelector('.rplan') || {}).scrollLeft || 0; host.innerHTML = html(); mount(host); const pl = host.querySelector('.rplan'); if (pl) pl.scrollLeft = x; } }
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest('button[data-room]'); if (!b) return;

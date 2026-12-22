@@ -19,9 +19,9 @@
     if (res) {
       const v = res.bins.map(b => b / res.mins), max = Math.max(10, ...v);
       let d = ''; v.forEach((b, i) => { const x = px((i + 0.5) * W.BW), y = Y + Ht - Math.min(1, b / max) * (Ht - 6); d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); });
-      s += '<path d="' + d + '" fill="none" stroke="#7ff0c6" stroke-width="1.4"/>';
+      s += '<path d="' + d + '" fill="none" stroke="#a3b5ff" stroke-width="1.4"/>';
       s += '<text x="' + (X + 6) + '" y="' + (Y + 12) + '" class="ax">peak scale ' + n0(max) + ' counts/min per 5 keV</text>';
-      W.peaks(res).forEach((pk, i) => { s += '<text x="' + px(pk) + '" y="' + (Y + 26 + (i % 2) * 12) + '" class="pk" text-anchor="middle">\u25bc ' + pk + ' keV</text>'; });
+      W.peaks(res).forEach((pk, i) => { s += '<text x="' + px(pk) + '" y="' + (Y + 26 + (i % 2) * 14) + '" class="pk" text-anchor="middle">\u25bc ' + pk + ' keV</text>'; });
     } else s += '<text x="' + (X + Wd / 2) + '" y="' + (Y + Ht / 2) + '" class="ax" text-anchor="middle">Count a sample to see its spectrum.</text>';
     return s + '</svg>';
   }
@@ -78,7 +78,7 @@
     const w = st();
     const pre = W.PRESETS.map(p => '<button class="btn" data-wc="win" data-lo="' + p[1] + '" data-hi="' + p[2] + '" aria-pressed="' + (w.win[0] === p[1] && w.win[1] === p[2]) + '">' + p[0] + '</button>').join('');
     const f = Object.keys(W.FAULTS).map(k => '<button class="btn" data-wc="fault" data-v="' + k + '">' + esc(W.FAULTS[k][0]) + '</button>').join('');
-    return '<div class="wc"><div class="wcmain"><div class="minst"><div class="mh"><b>NaI(Tl) well counter</b><small>spectrum, energy window, wipe tests in dpm</small></div>' + spectrum() +
+    return '<div class="wc"><div class="wcmain"><div class="minst"><div class="mh"><b>NaI(Tl) well counter</b><small>spectrum, energy window, wipe tests in dpm</small></div><div class="specwrap">' + spectrum() + '</div>' +
       '<div class="rowf"><div class="mctl"><span class="lab">Window (keV)</span>' + pre + '</div></div>' +
       '<div class="rowf"><label class="field">Lower<input id="wcLo" type="number" min="0" max="800" value="' + w.win[0] + '"></label><label class="field">Upper<input id="wcHi" type="number" min="0" max="800" value="' + w.win[1] + '"></label>' +
       '<label class="field">Gain<input id="wcGain" type="range" min="0.85" max="1.15" step="0.005" value="' + w.gainSet + '"></label><label class="field">Count time<select id="wcMins">' + [1, 2, 5, 10].map(m => '<option' + (m === w.mins ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></label></div>' +
@@ -88,7 +88,7 @@
       '<details class="why"><summary>Counter faults to practice with</summary><div class="rowf">' + f + '<button class="btn" data-wc="clearfaults">Clear faults</button></div></details></div></div>';
   }
   function mount(el) { host = el; }
-  function refresh() { if (host && host.isConnected) { host.innerHTML = html(); } }
+  function refresh() { if (host && host.isConnected) { const x = (host.querySelector('.specwrap') || {}).scrollLeft || 0; host.innerHTML = html(); host.querySelector('.specwrap').scrollLeft = x; } }
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest('button[data-wc]'); if (!b) return;

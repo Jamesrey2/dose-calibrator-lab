@@ -11,9 +11,10 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* Hot-lab mood: dark steel room, lead-glass teal, hazard yellow. One theme, always dark. */
+  /* One job per color. hazard: radiation hazard markings. accent: things you press or have selected.
+     pass, warn, fail: QC results. data: activity itself (liquid, response, first chart line). Always dark. */
   --bg:#0a0f13; --panel:#131b22; --panel2:#1a252e; --ink:#e8eef3; --muted:#93a4b2; --line:#2a3945;
-  --accent:#4cc9e0; --accent-ink:#04222a; --hazard:#ffc531;
+  --accent:#4cc9e0; --data:#a3b5ff; --accent-ink:#04222a; --hazard:#ffc531;
   --pass:#5fd493; --warn:#f0b35a; --fail:#ff8e84;
   --pass-bg:#16362a; --warn-bg:#3a2b12; --fail-bg:#3d1f1d;
   --font-ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -24,7 +25,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font-ui)}
 h1,h2,h3{margin:0;text-wrap:balance}
 button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--hazard);outline-offset:2px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -52,12 +53,15 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
     <div class="stations">
       <div class="col col-rack" id="at-rack"><div id="rack"></div></div>
+      <div class="col-mid">
       <aside class="now" id="now" aria-label="Morning shift, next step"></aside>
       <div class="col col-monitor">
         <div class="monitor" aria-label="Cutaway monitor">
-          <div class="mon-h"><i class="led"></i>Cutaway<span>ion chamber well</span></div>
+          <div class="mon-h"><i class="led"></i>Well cutaway</div>
           <div class="mon-screen"><div id="wellHost"></div><div id="planHost" class="plan"></div></div>
+          <div class="wellcap" id="wellCap"></div>
         </div>
+      </div>
       </div>
       <div class="col col-chamber" id="wellDrop"><div id="chamber"></div></div>
       <div class="col col-console" id="at-console"><div id="console"></div></div>

@@ -725,7 +725,7 @@
     const qc = Object.keys(LAB.devs).some(k => !LAB.devs[k].tagged && dailyQC(k).ok) || LAB.orders.some(o => o.status !== 'open'), el = eluted();
     add('qc', 'Pass daily QC on one console', qc, 'Press TEST, then ENTER on Daily test. Follow the prompts and wait for each reading to settle. If a part fails, fix it or tag the console out in the QC log tab.');
     add('elute', 'Elute the generator', el.length > 0, 'Press Elute on the generator card under the source rack.');
-    add('moly', 'Test the eluate for Mo-99', el.some(e => e.moly === 'pass'), 'TEST, Moly assay. Put the new vial in the chamber, tick Moly shield, press ENTER. Untick it and press ENTER again.');
+    add('moly', 'Test the eluate for Mo-99', el.some(e => e.moly === 'pass'), 'TEST, Moly assay. Put the new vial in the chamber, put it in the lead canister, press ENTER. Take it out and press ENTER again.');
     LAB.orders.forEach(o => {
       const how = { open: o.math.ok ? (o.whole ? 'Place the vial in the chamber' : 'Draw the volume from the vial card, place the syringe in the chamber') + ', select ' + o.nuc + ', then press Assay and release.' : 'Open Dose prep and work out the activity' + (o.whole ? '' : ' and volume') + ' needed now.', ready: 'Press Give the dose.', given: 'Put the used ' + (o.whole ? 'vial' : 'syringe') + ' back in the chamber and record the residual.' }[o.status] || '';
       add(o.id, o.what + ', ' + fmtTime(o.admin), o.status === 'done', how);
